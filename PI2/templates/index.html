@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Raspberry Pi Smart Vision Assistant</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background-color: #f2f2f2;
+            padding: 30px;
+        }
+
+        .container {
+            max-width: 900px;
+            margin: auto;
+        }
+
+        .section {
+            background-color: #ffffff;
+            border-radius: 8px;
+            box-shadow: 0 0 10px #ccc;
+            margin-bottom: 30px;
+            padding: 20px;
+        }
+
+        h2 {
+            color: #333;
+            margin-top: 0;
+        }
+
+        pre {
+            background-color: #eee;
+            padding: 10px;
+            border-radius: 5px;
+            overflow-x: auto;
+        }
+
+        .status {
+            font-size: 18px;
+            font-weight: bold;
+            color: #444;
+        }
+
+        .button {
+            padding: 10px 20px;
+            font-size: 16px;
+            background-color: #007bff;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+        }
+
+        .button.paused {
+            background-color: #dc3545;
+        }
+
+        img {
+            max-width: 100%;
+            border-radius: 6px;
+        }
+
+        .value-box {
+            font-size: 20px;
+            margin-top: 10px;
+        }
+    </style>
+</head>
+<body>
+<div class="container">
+
+    <div class="section">
+        <h2>📷 Vision Assistant Status</h2>
+        <p class="status" id="step-status">{{ step }}</p>
+
+        <div id="result-section" {% if not result %}style="display:none"{% endif %}>
+            <h4>Summary:</h4>
+            <p id="summary">{% if result %}{{ result['summary'] }}{% endif %}</p>
+
+            <h4>Detections:</h4>
+            <pre id="detections">{% if result %}{{ result['detections'] | tojson(indent=2) }}{% endif %}</pre>
+
+            <h4>OCR Text:</h4>
+            <pre id="ocr">{% if result %}{{ result['ocr_text'] | tojson(indent=2) }}{% endif %}</pre>
+        </div>
+
+        <h4>Last Captured Image:</h4>
+    <img src="{{ url_for('static', filename='capture.jpg') }}?{{ now }}" alt="Captured Image">
+    </div>
+
+    <div class="section">
+        <h2>📏 Ultrasonic Sensor</h2>
+        <div class="value-box">Distance: <strong id="ultrasonic-distance">{{ distance }} cm</strong></div>
+    </div>
+
+    <div class="section">
+        <h2>🟪 IR Sensor</h2>
+        <div class="value-box">Obstacle Status: 
+            <strong id="ir-status">{{ ir }}</strong>
+        </div>
+    </div>
+
+    <div class="section">
+        <form action="/toggle" method="POST">
+            <button type="submit" class="button {% if paused %}paused{% endif %}">
+                {% if paused %} ▶️ Resume {% else %} ⏸️ Pause {% endif %}
+            </button>
+        </form>
+    </div>
+</div>
+
+<script>
+    function updateStatus() {
+        fetch('/status')
+            .then(response => response.json())
+            .then(data => {
+                document.getElementById('step-status').textContent = data.step;
+                document.getElementById('ultrasonic-distance').textContent = data.ultrasonic_distance + ' cm';
+                document.getElementById('ir-status').textContent = data.ir_status;
+
+                const imgEl = document.querySelector('img[id^="captured-image"]');
+                if (imgEl) {
+                    imgEl.src = data.image_path + '?ts=' + new Date().getTime();
+                }
+
+                if (data.result) {
+                    document.getElementById('result-section').style.display = 'block';
+                    document.getElementById('summary').textContent = data.result.summary || '';
+                    document.getElementById('detections').textContent = JSON.stringify(data.result.detections || {}, null, 2);
+                    document.getElementById('ocr').textContent = JSON.stringify(data.result.ocr_text || '', null, 2);
+                } else {
+                    document.getElementById('result-section').style.display = 'none';
+                }
+            })
+            .catch(err => console.error('AJAX update error:', err));
+    }
+
+    setInterval(updateStatus, 3000);  // Update every 3 seconds
+    updateStatus();  // Initial load
+</script>
+</body>
+</html>

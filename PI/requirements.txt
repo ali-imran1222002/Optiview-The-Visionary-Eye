@@ -1,0 +1,7 @@
+Flask
+requests
+gTTS
+playsound
+SpeechRecognition
+pyttsx3
+RPi.GPIO
